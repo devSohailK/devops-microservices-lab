@@ -76,7 +76,7 @@ panels = [
           [(f'sum by (service) (rate(http_request_duration_seconds_sum{{{NS}}}[1m])) / sum by (service) (rate(http_request_duration_seconds_count{{{NS}}}[1m]))', "{{service}}")],
           0, 44, unit="s"),
     panel(17, "Error rate (HTTP 5xx req/s)",
-          [(f'sum by (service) (rate(http_requests_total{{{NS},status=~"5.."}}[1m]))', "{{service}}")],
+          [(f'sum by (service) (rate(http_requests_total{{{NS},status=~"5.."}}[1m])) or on() vector(0)', "{{service}}")],
           12, 44, unit="reqps"),
     panel(18, "Orders placed / rejected (per min)",
           [(f'60 * sum(rate(orders_placed_total{{{NS}}}[1m]))', "placed"),

@@ -11,7 +11,25 @@ Modes
 import os
 import random
 
-from locust import HttpUser, LoadTestShape, between, task
+import requests
+from locust import HttpUser, LoadTestShape, between, events, task
+
+# product-service is internal (ClusterIP). scripts/load-test.sh opens a kubectl port-forward to it
+# and passes the URL in PRODUCT_API; without it the restock step is skipped.
+PRODUCT_API = os.environ.get("PRODUCT_API")
+
+
+@events.test_start.add_listener
+def restock_before_test(environment, **_):
+    """Top up stock so 'place order' keeps exercising the full order path instead of failing on
+    'insufficient stock' after the first few minutes of load (issue found in the first runs)."""
+    if not PRODUCT_API:
+        return
+    for pid in range(1, 6):
+        try:
+            requests.post(f"{PRODUCT_API}/api/products/{pid}/restock", json={"quantity": 100000}, timeout=5)
+        except requests.RequestException as exc:
+            print(f"restock of product {pid} failed: {exc}")
 
 
 class ShopLiteUser(HttpUser):

@@ -15,7 +15,7 @@ mkdir -p "$OUT"
 
 COMMON=(--headless --host "$TARGET" --csv "/out/${LABEL}" --csv-full-history --html "/out/${LABEL}.html" --only-summary)
 
-if [[ "$LABEL" == "step" ]]; then
+if [[ "$LABEL" == step* ]]; then
   ENV=(-e LOAD_SHAPE=step -e STEP_SECONDS="${STEP_SECONDS:-90}")
   ARGS=("${COMMON[@]}")
 else
@@ -23,6 +23,14 @@ else
   ENV=()
   ARGS=("${COMMON[@]}" -u "$USERS" -r "$(( USERS / 5 + 1 ))" -t "$DURATION")
 fi
+
+# Expose the internal product-service so the Locust test_start hook can restock products
+PF_PORT=15001
+kubectl -n shoplite port-forward svc/product-service ${PF_PORT}:5001 >/dev/null 2>&1 &
+PF_PID=$!
+trap 'kill $PF_PID 2>/dev/null || true' EXIT
+sleep 3
+ENV+=(-e PRODUCT_API="http://localhost:${PF_PORT}")
 
 echo ">>> Locust '$LABEL' against $TARGET"
 docker run --rm --network host -u "$(id -u):$(id -g)" "${ENV[@]}" \

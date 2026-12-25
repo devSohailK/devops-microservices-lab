@@ -7,6 +7,7 @@ Endpoints
   GET  /api/products/<id>              single product
   POST /api/products                   create a product   {name, price, stock}
   POST /api/products/<id>/reserve      reserve stock      {quantity}   (called by order-service)
+  POST /api/products/<id>/restock      add stock          {quantity}
   GET  /metrics                        Prometheus metrics
 """
 import os
@@ -142,7 +143,7 @@ def create_app(database_url=None):
             quantity = int(data.get("quantity", 0))
         except (TypeError, ValueError):
             quantity = 0
-        if quantity < 0:
+        if quantity <= 0:
             return jsonify(error="quantity must be a positive integer"), 400
         with engine.begin() as conn:
             # Atomic conditional update: never lets stock go negative, even under concurrency.
@@ -157,6 +158,26 @@ def create_app(database_url=None):
             return jsonify(error="product not found"), 404
         if result.rowcount == 0:
             return jsonify(error="insufficient stock", available=row.stock), 409
+        return jsonify(row_to_dict(row))
+
+    @app.post("/api/products/<int:product_id>/restock")
+    def restock(product_id):
+        data = request.get_json(silent=True) or {}
+        try:
+            quantity = int(data.get("quantity", 0))
+        except (TypeError, ValueError):
+            quantity = 0
+        if quantity <= 0:
+            return jsonify(error="quantity must be a positive integer"), 400
+        with engine.begin() as conn:
+            result = conn.execute(
+                text("UPDATE products SET stock = stock + :q WHERE id = :id"), {"q": quantity, "id": product_id}
+            )
+            row = conn.execute(
+                text("SELECT id, name, price, stock FROM products WHERE id = :id"), {"id": product_id}
+            ).fetchone()
+        if result.rowcount == 0:
+            return jsonify(error="product not found"), 404
         return jsonify(row_to_dict(row))
 
     return app

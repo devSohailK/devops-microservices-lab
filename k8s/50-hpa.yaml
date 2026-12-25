@@ -12,7 +12,7 @@ spec:
     - type: Resource
       resource:
         name: cpu
-        target: { type: Utilization, averageUtilization: 50 }
+        target: { type: Utilization, averageUtilization: 100 }   # = 50m CPU per pod (request is 50m)
   behavior:
     scaleUp:
       stabilizationWindowSeconds: 0
@@ -34,7 +34,7 @@ spec:
     - type: Resource
       resource:
         name: cpu
-        target: { type: Utilization, averageUtilization: 50 }
+        target: { type: Utilization, averageUtilization: 100 }   # = 50m CPU per pod (request is 50m)
   behavior:
     scaleUp:
       stabilizationWindowSeconds: 0

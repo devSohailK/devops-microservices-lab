@@ -31,7 +31,7 @@ spec:
               valueFrom:
                 secretKeyRef: { name: postgres-credentials, key: DATABASE_URL }
           resources:
-            requests: { cpu: 100m, memory: 128Mi }
+            requests: { cpu: 50m, memory: 96Mi }   # right-sized from observed usage (see report)
             limits:   { cpu: 300m, memory: 256Mi }
           readinessProbe:
             httpGet: { path: /health, port: http }

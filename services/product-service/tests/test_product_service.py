@@ -72,6 +72,18 @@ def test_reserve_missing_product(client):
     assert client.post("/api/products/999/reserve", json={"quantity": 1}).status_code == 404
 
 
+def test_restock_increases_stock(client):
+    before = client.get("/api/products/1").get_json()["stock"]
+    resp = client.post("/api/products/1/restock", json={"quantity": 25})
+    assert resp.status_code == 200
+    assert resp.get_json()["stock"] == before + 25
+
+
+def test_restock_validation_and_missing_product(client):
+    assert client.post("/api/products/1/restock", json={"quantity": 0}).status_code == 400
+    assert client.post("/api/products/999/restock", json={"quantity": 5}).status_code == 404
+
+
 def test_metrics_endpoint_exposes_counters(client):
     client.get("/api/products")
     body = client.get("/metrics").get_data(as_text=True)

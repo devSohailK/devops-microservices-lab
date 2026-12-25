@@ -648,7 +648,7 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "sum by (service) (rate(http_requests_total{namespace=\"shoplite\",status=~\"5..\"}[1m]))",
+              "expr": "sum by (service) (rate(http_requests_total{namespace=\"shoplite\",status=~\"5..\"}[1m])) or on() vector(0)",
               "legendFormat": "{{service}}",
               "refId": "A"
             }
