@@ -54,6 +54,15 @@ Every push to `main` triggers Jenkins through a GitHub webhook (`/github-webhook
 DockerHub images: `sohailkhan18/shoplite-frontend`, `sohailkhan18/shoplite-product-service`,
 `sohailkhan18/shoplite-order-service`.
 
+## Experiment summary (AWS EC2 m7i-flex.large, Minikube)
+
+| Experiment | Result |
+|---|---|
+| 100 users, 1 replica vs HPA | median 150 ms → 11 ms, throughput 85 → 97 req/s, 0 failures |
+| Pod crash (frontend, product-service) | replacement Ready in ~10 s, 0 failed requests |
+| Rolling update v3 → v5 | 0 failed requests (probe every 0.3 s) |
+| Defective commit (build #4) | stopped at unit tests; image/deploy stages skipped |
+
 ## Run locally
 
 ```bash
