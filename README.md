@@ -38,6 +38,22 @@ All services expose `/health` and Prometheus `/metrics` (request count, latency 
 | `scripts/` | Load test, HPA, fault-tolerance and rolling-update demonstrations |
 | `infra/` | EC2 bootstrap script, Jenkins plugins + Configuration-as-Code |
 
+## CI/CD pipeline
+
+Every push to `main` triggers Jenkins through a GitHub webhook (`/github-webhook/`):
+
+1. **Code Fetch** – checkout, print repository / branch / commit / checkout status
+2. **Build** – each service built in parallel inside a `python:3.12-slim` Docker build agent
+3. **Unit Tests** – pytest per service, JUnit results published in Jenkins
+4. **Docker Image Build & Push** – images tagged `<build>-<git-sha>` and `latest`, pushed to DockerHub
+5. **Functional Tests** – Selenium WebDriver against an ephemeral compose stack, HTML report + failure screenshots
+6. **Deploy to Kubernetes** – Minikube: Deployments, Services, PV/PVC, HPA, rolling update + smoke tests
+7. **Prometheus & Grafana** – kube-prometheus-stack, ServiceMonitor, ShopLite dashboard
+8. **Cleanup** – configurable delay, then removes Kubernetes resources, monitoring, containers and images
+
+DockerHub images: `sohailkhan18/shoplite-frontend`, `sohailkhan18/shoplite-product-service`,
+`sohailkhan18/shoplite-order-service`.
+
 ## Run locally
 
 ```bash
