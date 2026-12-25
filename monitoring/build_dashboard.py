@@ -1,0 +1,109 @@
+"""Generates monitoring/grafana-dashboard-configmap.yaml (ShopLite Grafana dashboard).
+
+Run:  python monitoring/build_dashboard.py
+The Grafana sidecar auto-imports any ConfigMap labelled grafana_dashboard="1".
+"""
+import json
+from pathlib import Path
+
+DS = {"type": "prometheus", "uid": "prometheus"}
+NS = 'namespace="shoplite"'
+
+
+def panel(pid, title, exprs, x, y, w=12, h=8, unit="short", kind="timeseries", desc=""):
+    targets = [{"datasource": DS, "expr": e, "legendFormat": l, "refId": chr(65 + i)}
+               for i, (e, l) in enumerate(exprs)]
+    p = {
+        "id": pid, "title": title, "type": kind, "datasource": DS, "description": desc,
+        "gridPos": {"x": x, "y": y, "w": w, "h": h}, "targets": targets,
+        "fieldConfig": {"defaults": {"unit": unit}, "overrides": []},
+        "options": {"legend": {"displayMode": "table", "placement": "right",
+                               "calcs": ["lastNotNull", "max"]},
+                    "tooltip": {"mode": "multi"}},
+    }
+    if kind == "stat":
+        p["options"] = {"reduceOptions": {"calcs": ["lastNotNull"]}, "colorMode": "value",
+                        "graphMode": "area", "textMode": "value_and_name"}
+    return p
+
+
+def row(pid, title, y):
+    return {"id": pid, "type": "row", "title": title, "collapsed": False,
+            "gridPos": {"x": 0, "y": y, "w": 24, "h": 1}, "panels": []}
+
+
+panels = [
+    row(1, "Service availability", 0),
+    panel(2, "Available replicas per deployment",
+          [(f'kube_deployment_status_replicas_available{{{NS}}}', "{{deployment}}")],
+          0, 1, w=8, kind="stat"),
+    panel(3, "Pods by phase",
+          [(f'sum by (phase) (kube_pod_status_phase{{{NS}}})', "{{phase}}")], 8, 1, w=8, kind="stat"),
+    panel(4, "Container restarts (total)",
+          [(f'sum by (pod) (kube_pod_container_status_restarts_total{{{NS}}})', "{{pod}}")],
+          16, 1, w=8, kind="stat"),
+
+    row(5, "Scaling (HPA)", 9),
+    panel(6, "HPA current vs desired replicas",
+          [(f'kube_horizontalpodautoscaler_status_current_replicas{{{NS}}}', "current {{horizontalpodautoscaler}}"),
+           (f'kube_horizontalpodautoscaler_status_desired_replicas{{{NS}}}', "desired {{horizontalpodautoscaler}}")],
+          0, 10),
+    panel(7, "Running pods per deployment over time",
+          [(f'kube_deployment_status_replicas{{{NS}}}', "{{deployment}}")], 12, 10),
+
+    row(8, "Resource utilisation", 18),
+    panel(9, "CPU usage per pod (cores)",
+          [(f'sum by (pod) (rate(container_cpu_usage_seconds_total{{{NS},container!="",container!="POD"}}[1m]))', "{{pod}}")],
+          0, 19),
+    panel(10, "Memory working set per pod",
+          [(f'sum by (pod) (container_memory_working_set_bytes{{{NS},container!="",container!="POD"}})', "{{pod}}")],
+          12, 19, unit="bytes"),
+    panel(11, "CPU usage vs request per deployment (%)",
+          [(f'100 * sum by (deployment) (label_replace(rate(container_cpu_usage_seconds_total{{{NS},container!="",container!="POD"}}[1m]), "deployment", "$1", "pod", "(.*)-[a-z0-9]+-[a-z0-9]+"))'
+            f' / sum by (deployment) (label_replace(kube_pod_container_resource_requests{{{NS},resource="cpu"}}, "deployment", "$1", "pod", "(.*)-[a-z0-9]+-[a-z0-9]+"))', "{{deployment}}")],
+          0, 27, unit="percent", desc="HPA target is 50%"),
+    panel(12, "Container restarts over time",
+          [(f'sum by (container) (increase(kube_pod_container_status_restarts_total{{{NS}}}[5m]))', "{{container}}")],
+          12, 27),
+
+    row(13, "Application performance", 35),
+    panel(14, "Request throughput (req/s) per service",
+          [(f'sum by (service) (rate(http_requests_total{{{NS}}}[1m]))', "{{service}}")], 0, 36, unit="reqps"),
+    panel(15, "Response time p95 per service",
+          [(f'histogram_quantile(0.95, sum by (le, service) (rate(http_request_duration_seconds_bucket{{{NS}}}[1m])))', "p95 {{service}}")],
+          12, 36, unit="s"),
+    panel(16, "Average response time per service",
+          [(f'sum by (service) (rate(http_request_duration_seconds_sum{{{NS}}}[1m])) / sum by (service) (rate(http_request_duration_seconds_count{{{NS}}}[1m]))', "{{service}}")],
+          0, 44, unit="s"),
+    panel(17, "Error rate (HTTP 5xx req/s)",
+          [(f'sum by (service) (rate(http_requests_total{{{NS},status=~"5.."}}[1m]))', "{{service}}")],
+          12, 44, unit="reqps"),
+    panel(18, "Orders placed / rejected (per min)",
+          [(f'60 * sum(rate(orders_placed_total{{{NS}}}[1m]))', "placed"),
+           (f'60 * sum by (reason) (rate(orders_failed_total{{{NS}}}[1m]))', "failed: {{reason}}")],
+          0, 52, w=24),
+]
+
+dashboard = {
+    "uid": "shoplite-overview",
+    "title": "ShopLite - Kubernetes & Application Overview",
+    "tags": ["shoplite", "kubernetes"],
+    "timezone": "browser",
+    "refresh": "10s",
+    "time": {"from": "now-30m", "to": "now"},
+    "schemaVersion": 39,
+    "panels": panels,
+}
+
+dashboard_json = json.dumps(dashboard, indent=2)
+configmap = (
+    "# GENERATED by monitoring/build_dashboard.py - do not edit by hand\n"
+    "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: shoplite-grafana-dashboard\n"
+    "  namespace: monitoring\n  labels:\n    grafana_dashboard: \"1\"\n"
+    "data:\n  shoplite-dashboard.json: |\n"
+    + "\n".join("    " + line for line in dashboard_json.splitlines()) + "\n"
+)
+out = Path(__file__).with_name("grafana-dashboard-configmap.yaml")
+out.write_text(configmap, encoding="utf-8")
+Path(__file__).with_name("shoplite-dashboard.json").write_text(dashboard_json, encoding="utf-8")
+print(f"wrote {out}")

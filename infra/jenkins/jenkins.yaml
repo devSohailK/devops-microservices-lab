@@ -1,0 +1,63 @@
+# Jenkins Configuration-as-Code (JCasC).
+# Values like ${JENKINS_ADMIN_PASSWORD} come from /etc/default/jenkins-lab (systemd EnvironmentFile),
+# never from the Git repository.
+jenkins:
+  systemMessage: "ShopLite CI/CD - CSC336 DevOps Lab Project"
+  numExecutors: 2
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: admin
+          password: ${JENKINS_ADMIN_PASSWORD}
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+  globalNodeProperties:
+    - envVars:
+        env:
+          - key: DOCKERHUB_USER
+            value: ${DOCKERHUB_USER}
+
+unclassified:
+  location:
+    url: ${JENKINS_URL}
+  # Required for publishHTML reports with inline CSS/JS (Selenium & Locust reports)
+  # (set via JAVA_OPTS hudson.model.DirectoryBrowserSupport.CSP)
+
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          - string:
+              id: shoplite-db-password
+              description: PostgreSQL password for ShopLite (Kubernetes Secret)
+              secret: ${SHOPLITE_DB_PASSWORD}
+          - string:
+              id: grafana-admin-password
+              description: Grafana admin password
+              secret: ${GRAFANA_ADMIN_PASSWORD}
+          # NOTE: the 'dockerhub' username/access-token credential is added by the student in the UI
+          # (Manage Jenkins -> Credentials) so the token is never stored in files.
+
+jobs:
+  - script: >
+      pipelineJob('shoplite-pipeline') {
+        description('ShopLite microservices CI/CD: GitHub -> Jenkins -> DockerHub -> Minikube -> Prometheus/Grafana')
+        properties {
+          githubProjectUrl('${GITHUB_REPO_URL}')
+          pipelineTriggers { triggers { githubPush() } }
+        }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { url('${GITHUB_REPO_URL}.git') }
+                branch('*/main')
+              }
+            }
+            scriptPath('Jenkinsfile')
+            lightweight(false)
+          }
+        }
+      }

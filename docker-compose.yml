@@ -1,0 +1,40 @@
+# Local development stack: builds all services from source.
+#   docker compose up --build      ->  http://localhost:8000
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: shop
+      POSTGRES_USER: shop
+      POSTGRES_PASSWORD: shop-dev-pw
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shop -d shop"]
+      interval: 3s
+      retries: 20
+
+  product-service:
+    build: ./services/product-service
+    environment:
+      DATABASE_URL: postgresql+psycopg2://shop:shop-dev-pw@postgres:5432/shop
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  order-service:
+    build: ./services/order-service
+    environment:
+      DATABASE_URL: postgresql+psycopg2://shop:shop-dev-pw@postgres:5432/shop
+      PRODUCT_SERVICE_URL: http://product-service:5001
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  frontend:
+    build: ./services/frontend
+    environment:
+      PRODUCT_SERVICE_URL: http://product-service:5001
+      ORDER_SERVICE_URL: http://order-service:5002
+    ports: ["8000:5000"]
+    depends_on: [product-service, order-service]
+
+volumes:
+  pgdata:

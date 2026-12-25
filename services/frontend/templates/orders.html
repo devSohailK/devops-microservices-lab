@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}ShopLite - Orders{% endblock %}
+{% block content %}
+<h1>Orders</h1>
+<table id="orders-table">
+  <thead><tr><th>Order</th><th>Customer</th><th>Product</th><th>Qty</th><th>Total</th><th>Placed at</th></tr></thead>
+  <tbody>
+  {% for o in orders %}
+    <tr id="order-{{ o.id }}">
+      <td>#{{ o.id }}</td><td class="customer">{{ o.customer }}</td><td class="product">{{ o.product_name }}</td>
+      <td class="qty">{{ o.quantity }}</td><td class="total">${{ '%.2f' % o.total }}</td><td>{{ o.created_at }}</td>
+    </tr>
+  {% else %}
+    <tr id="no-orders"><td colspan="6">No orders yet.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

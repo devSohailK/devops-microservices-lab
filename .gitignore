@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.pip-cache/
+*.db
+reports/
+build/
+results/locust/*.html
+.secrets/
+*.pem
+.env

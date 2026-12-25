@@ -1,0 +1,43 @@
+# Ephemeral stack used by the Jenkins "Functional Tests" stage.
+# Runs the freshly built images + PostgreSQL + a Selenium Chrome browser on an isolated network.
+#   IMAGE_PREFIX=<dockerhub-user>/shoplite  IMAGE_TAG=<tag>  docker compose -f docker-compose.test.yml up -d
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: shop
+      POSTGRES_USER: shop
+      POSTGRES_PASSWORD: shop-test-pw
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shop -d shop"]
+      interval: 3s
+      retries: 20
+
+  product-service:
+    image: ${IMAGE_PREFIX}-product-service:${IMAGE_TAG}
+    environment:
+      DATABASE_URL: postgresql+psycopg2://shop:shop-test-pw@postgres:5432/shop
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  order-service:
+    image: ${IMAGE_PREFIX}-order-service:${IMAGE_TAG}
+    environment:
+      DATABASE_URL: postgresql+psycopg2://shop:shop-test-pw@postgres:5432/shop
+      PRODUCT_SERVICE_URL: http://product-service:5001
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  frontend:
+    image: ${IMAGE_PREFIX}-frontend:${IMAGE_TAG}
+    environment:
+      PRODUCT_SERVICE_URL: http://product-service:5001
+      ORDER_SERVICE_URL: http://order-service:5002
+      APP_VERSION: ${IMAGE_TAG}
+    depends_on: [product-service, order-service]
+
+  selenium:
+    image: selenium/standalone-chrome:4.27.0
+    shm_size: 1gb
+    environment:
+      SE_NODE_MAX_SESSIONS: "1"

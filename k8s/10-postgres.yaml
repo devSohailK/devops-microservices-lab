@@ -1,0 +1,99 @@
+# PostgreSQL database with persistent storage (PV + PVC).
+apiVersion: v1
+kind: Secret
+metadata:
+  name: postgres-credentials
+  namespace: shoplite
+type: Opaque
+stringData:
+  POSTGRES_DB: shop
+  POSTGRES_USER: shop
+  POSTGRES_PASSWORD: __POSTGRES_PASSWORD__
+  # Connection string consumed by product-service and order-service
+  DATABASE_URL: postgresql+psycopg2://shop:__POSTGRES_PASSWORD__@postgres:5432/shop
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: shoplite-postgres-pv
+  labels:
+    app.kubernetes.io/part-of: shoplite
+spec:
+  capacity:
+    storage: 2Gi
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: manual
+  hostPath:
+    path: /data/shoplite-postgres     # inside the Minikube node (persisted across minikube restarts)
+    type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-pvc
+  namespace: shoplite
+spec:
+  storageClassName: manual
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 2Gi
+  volumeName: shoplite-postgres-pv
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: shoplite
+  labels: { app: postgres, app.kubernetes.io/part-of: shoplite }
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate            # a RWO volume can only be mounted by one pod at a time
+  selector:
+    matchLabels: { app: postgres }
+  template:
+    metadata:
+      labels: { app: postgres }
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports:
+            - { name: postgres, containerPort: 5432 }
+          envFrom:
+            - secretRef:
+                name: postgres-credentials
+          env:
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits:   { cpu: 500m, memory: 512Mi }
+          readinessProbe:
+            exec: { command: ["sh", "-c", "pg_isready -U shop -d shop"] }
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            exec: { command: ["sh", "-c", "pg_isready -U shop -d shop"] }
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: postgres-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: shoplite
+  labels: { app: postgres }
+spec:
+  selector: { app: postgres }
+  ports:
+    - { name: postgres, port: 5432, targetPort: 5432 }

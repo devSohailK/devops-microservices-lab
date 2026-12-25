@@ -1,0 +1,19 @@
+# Tells Prometheus (via the Prometheus Operator) to scrape /metrics on every ShopLite service.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: shoplite-services
+  namespace: shoplite
+  labels:
+    app.kubernetes.io/part-of: shoplite
+spec:
+  selector:
+    matchLabels:
+      monitoring: shoplite          # label carried by frontend, product-service, order-service Services
+  namespaceSelector:
+    matchNames: [shoplite]
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
+      honorLabels: true             # keep the app's own "service" label

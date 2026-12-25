@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}ShopLite - Products{% endblock %}
+{% block content %}
+<h1>Products</h1>
+<table id="products-table">
+  <thead><tr><th>#</th><th>Product</th><th>Price</th><th>In stock</th></tr></thead>
+  <tbody>
+  {% for p in products %}
+    <tr id="product-{{ p.id }}">
+      <td>{{ p.id }}</td><td class="name">{{ p.name }}</td>
+      <td class="price">${{ '%.2f' % p.price }}</td><td class="stock">{{ p.stock }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="4">No products available.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<div class="card">
+  <h2 style="margin-top:0;font-size:18px">Place an order</h2>
+  <form class="order" method="post" action="/order" id="order-form">
+    <div>
+      <label for="product-select">Product</label>
+      <select name="product_id" id="product-select">
+        {% for p in products %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="quantity">Quantity</label>
+      <input type="number" name="quantity" id="quantity" value="1">
+    </div>
+    <div>
+      <label for="customer">Your name</label>
+      <input type="text" name="customer" id="customer" placeholder="e.g. Ayesha">
+    </div>
+    <button type="submit" id="place-order">Place order</button>
+  </form>
+</div>
+{% endblock %}

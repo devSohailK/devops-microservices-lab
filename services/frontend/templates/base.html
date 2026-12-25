@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}ShopLite{% endblock %}</title>
+  <style>
+    :root { --ink:#1d2433; --muted:#5b6475; --line:#dde2ea; --brand:#1f6feb; --ok:#13795b; --bad:#b42318; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:#f6f8fb; }
+    header { background:#fff; border-bottom:1px solid var(--line); }
+    .wrap { max-width:960px; margin:0 auto; padding:0 16px; }
+    nav { display:flex; align-items:center; gap:24px; height:60px; }
+    nav .logo { font-weight:700; font-size:20px; margin-right:auto; }
+    nav a { color:var(--ink); text-decoration:none; }
+    nav a:hover { color:var(--brand); }
+    main { padding:28px 0 48px; }
+    h1 { font-size:24px; margin:0 0 16px; }
+    table { width:100%; border-collapse:collapse; background:#fff; border:1px solid var(--line); }
+    th, td { text-align:left; padding:10px 12px; border-bottom:1px solid var(--line); }
+    th { background:#eef2f7; font-weight:600; }
+    .card { background:#fff; border:1px solid var(--line); padding:20px; margin-top:24px; }
+    form.order { display:grid; grid-template-columns: 2fr 1fr 2fr auto; gap:12px; align-items:end; }
+    label { display:block; font-size:13px; color:var(--muted); margin-bottom:4px; }
+    input, select { width:100%; padding:8px; border:1px solid var(--line); font:inherit; }
+    button { padding:9px 18px; background:var(--brand); color:#fff; border:0; font:inherit; cursor:pointer; }
+    .msg { padding:12px 14px; margin-bottom:16px; border:1px solid; }
+    .msg.success { color:var(--ok); border-color:var(--ok); background:#ecfdf3; }
+    .msg.error { color:var(--bad); border-color:var(--bad); background:#fef3f2; }
+    footer { color:var(--muted); font-size:13px; padding:16px 0; border-top:1px solid var(--line); }
+    @media (max-width: 640px) { form.order { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+<header><div class="wrap"><nav>
+  <span class="logo" id="logo">ShopLite</span>
+  <a href="/" id="nav-products">Products</a>
+  <a href="/orders" id="nav-orders">Orders</a>
+</nav></div></header>
+<main><div class="wrap">
+  {% if message %}<div class="msg {{ status or 'success' }}" id="message">{{ message }}</div>{% endif %}
+  {% if error %}<div class="msg error" id="backend-error">{{ error }}</div>{% endif %}
+  {% block content %}{% endblock %}
+</div></main>
+<footer><div class="wrap">ShopLite <span id="app-version">v{{ version }}</span> &middot; served by pod <span id="pod-name">{{ pod }}</span></div></footer>
+</body>
+</html>

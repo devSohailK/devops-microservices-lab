@@ -1,0 +1,59 @@
+# Helm values for prometheus-community/kube-prometheus-stack
+# Lean profile for a single-node Minikube on an 8 GB EC2 instance.
+#   helm upgrade --install monitoring prometheus-community/kube-prometheus-stack \
+#        -n monitoring --create-namespace -f monitoring/kube-prometheus-stack-values.yaml
+
+alertmanager:
+  enabled: false
+
+grafana:
+  adminUser: admin
+  # adminPassword is injected by Jenkins:  --set grafana.adminPassword=$GRAFANA_PASSWORD
+  service:
+    type: NodePort
+    nodePort: 30300
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard     # ConfigMaps with this label are auto-loaded as dashboards
+      labelValue: "1"
+      searchNamespace: ALL
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits:   { memory: 384Mi }
+  grafana.ini:
+    dashboards:
+      default_home_dashboard_path: /tmp/dashboards/shoplite-dashboard.json
+
+prometheus:
+  service:
+    type: NodePort
+    nodePort: 30900
+  prometheusSpec:
+    scrapeInterval: 15s
+    evaluationInterval: 15s
+    retention: 2d
+    # Pick up ServiceMonitors from any namespace, not only ones labelled for this Helm release
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    resources:
+      requests: { cpu: 100m, memory: 400Mi }
+      limits:   { memory: 1200Mi }
+
+prometheusOperator:
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+
+kube-state-metrics:
+  resources:
+    requests: { cpu: 20m, memory: 64Mi }
+
+prometheus-node-exporter:
+  resources:
+    requests: { cpu: 20m, memory: 32Mi }
+
+# Control-plane components are not reachable in Minikube's default config; skip their scrape targets
+kubeEtcd: { enabled: false }
+kubeControllerManager: { enabled: false }
+kubeScheduler: { enabled: false }
+kubeProxy: { enabled: false }
