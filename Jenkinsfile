@@ -232,11 +232,24 @@ pipeline {
                     kubectl apply -f monitoring/grafana-dashboard-configmap.yaml
                     kubectl -n monitoring get pods,svc
 
+                    # helm --wait does not cover the Prometheus StatefulSet (it is created later by the
+                    # operator), so wait explicitly until the Prometheus pod exists and is Ready.
+                    echo "Waiting for the Prometheus server pod to become Ready..."
+                    for i in $(seq 1 30); do
+                      kubectl -n monitoring get pod -l app.kubernetes.io/name=prometheus -o name | grep -q pod && break
+                      sleep 5
+                    done
+                    kubectl -n monitoring wait --for=condition=Ready pod -l app.kubernetes.io/name=prometheus --timeout=300s
+
                     echo "Waiting for Prometheus to discover the ShopLite targets..."
                     PROM=http://$(minikube ip):30900
                     for i in $(seq 1 40); do
                       up=$(curl -s "$PROM/api/v1/query" --data-urlencode 'query=sum(up{namespace="shoplite"})' \
-                           | python3 -c 'import sys,json;r=json.load(sys.stdin)["data"]["result"];print(int(float(r[0]["value"][1])) if r else 0)')
+                           | python3 -c 'import sys,json
+try:
+    r=json.load(sys.stdin)["data"]["result"]; print(int(float(r[0]["value"][1])) if r else 0)
+except Exception:
+    print(0)')
                       echo "  shoplite targets up: $up"
                       [ "$up" -ge 6 ] && break
                       sleep 10
