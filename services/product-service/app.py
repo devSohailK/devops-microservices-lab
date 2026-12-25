@@ -142,7 +142,7 @@ def create_app(database_url=None):
             quantity = int(data.get("quantity", 0))
         except (TypeError, ValueError):
             quantity = 0
-        if quantity <= 0:
+        if quantity < 0:
             return jsonify(error="quantity must be a positive integer"), 400
         with engine.begin() as conn:
             # Atomic conditional update: never lets stock go negative, even under concurrency.
